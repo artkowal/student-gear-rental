@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Zarządzania Wypożyczalnią Sprzętu Studenckiego</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0f172a;--surface:#1e293b;--surface2:#263348;
+  --primary:#3b82f6;--accent:#f59e0b;--green:#10b981;--red:#ef4444;--purple:#a78bfa;
+  --text:#f1f5f9;--muted:#94a3b8;--border:rgba(255,255,255,0.09);
+}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;width:100vw;overflow:hidden;font-size:16px}
+
+/* ── DECK ── */
+#deck{width:100%;height:100%;position:relative}
+.slide{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:56px 84px 84px;
+  opacity:0;transform:translateX(80px);
+  transition:opacity .38s ease,transform .38s ease;
+  pointer-events:none;overflow:hidden;
+}
+.slide.active{opacity:1;transform:translateX(0);pointer-events:all}
+.slide.prev{opacity:0;transform:translateX(-80px)}
+
+/* ── TYPOGRAPHY ── */
+.tag{font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--primary);margin-bottom:10px}
+.h1{font-size:44px;font-weight:900;line-height:1.15;margin-bottom:8px}
+.h1 em{font-style:normal;color:var(--accent)}
+.sub{font-size:16px;color:var(--muted);margin-bottom:32px;line-height:1.55}
+.divider{width:48px;height:3px;background:var(--primary);border-radius:2px;margin-bottom:28px}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 26px}
+.card-icon{font-size:24px;margin-bottom:10px}
+.card-title{font-size:15px;font-weight:700;margin-bottom:6px}
+.card-body{font-size:14px;color:var(--muted);line-height:1.5}
+
+/* ── LIST ITEMS ── */
+.list{list-style:none;display:flex;flex-direction:column;gap:12px;width:100%}
+.item{display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px 20px}
+.item .ico{font-size:20px;flex-shrink:0}
+.item .txt{font-size:15px;line-height:1.4}
+.item.bad{border-left:4px solid var(--red)}
+.item.good{border-left:4px solid var(--green)}
+.item.info{border-left:4px solid var(--primary)}
+
+/* ── SCOPE ── */
+.scope{display:grid;grid-template-columns:1fr 1fr;gap:28px;width:100%;flex:1}
+.scope-col{display:flex;flex-direction:column;gap:11px}
+.scope-head{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid}
+.scope-head.in{color:var(--green);border-color:rgba(16,185,129,.3)}
+.scope-head.out{color:var(--red);border-color:rgba(239,68,68,.3)}
+.scope-row{display:flex;align-items:center;gap:11px;font-size:14px;padding:11px 16px;background:var(--surface);border:1px solid var(--border);border-radius:9px}
+
+/* ── STAKEHOLDERS ── */
+.s-list{display:flex;flex-direction:column;gap:9px;flex:1}
+.s-item{display:flex;align-items:center;gap:13px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:11px 15px}
+.s-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.s-name{font-size:14px;font-weight:600;flex:1}
+.s-role{font-size:12px;color:var(--muted)}
+.s-class{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.cls-a{background:rgba(59,130,246,.18);color:var(--primary)}
+.cls-b{background:rgba(245,158,11,.18);color:var(--accent)}
+.cls-c{background:rgba(16,185,129,.18);color:var(--green)}
+.cls-d{background:rgba(148,163,184,.12);color:var(--muted)}
+
+/* ── MENDELOW ── */
+.mendelow{position:relative;width:360px;height:300px;flex-shrink:0;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.mq{position:absolute;display:flex;align-items:flex-start;padding:8px 11px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px}
+.mq1{top:0;right:0;bottom:50%;left:50%;background:rgba(59,130,246,.13);color:var(--primary)}
+.mq2{top:0;right:50%;bottom:50%;left:0;background:rgba(245,158,11,.1);color:var(--accent)}
+.mq3{top:50%;right:50%;bottom:0;left:0;background:rgba(148,163,184,.06);color:var(--muted)}
+.mq4{top:50%;right:0;bottom:0;left:50%;background:rgba(16,185,129,.1);color:var(--green)}
+/* dots: left=interest%, top=(1-power)% */
+.m-dot{position:absolute;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%)}
+.m-lbl{position:absolute;font-size:10px;white-space:nowrap;transform:translate(-50%,0);color:var(--text);font-weight:600;background:rgba(15,23,42,.9);padding:2px 6px;border-radius:4px;pointer-events:none}
+
+/* ── REQUIREMENTS ── */
+.req-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+.req{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.req-id{font-size:11px;font-weight:800;color:var(--primary);margin-bottom:5px}
+.req-txt{font-size:12px;color:var(--text);line-height:1.45}
+.req-cat{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* ── NFR ── */
+.nfr-list{display:flex;flex-direction:column;gap:10px;width:100%}
+.nfr{display:flex;align-items:center;gap:15px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px}
+.nfr-badge{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:5px 10px;border-radius:6px;flex-shrink:0;min-width:90px;text-align:center}
+.b-wydaj{background:rgba(59,130,246,.2);color:var(--primary)}
+.b-uzyt{background:rgba(16,185,129,.2);color:var(--green)}
+.b-bezp{background:rgba(245,158,11,.2);color:var(--accent)}
+.b-niezaw{background:rgba(167,139,250,.2);color:var(--purple)}
+.nfr-id{font-size:11px;font-weight:700;color:var(--muted);min-width:54px}
+.nfr-name{font-size:14px;font-weight:600;flex:1}
+.nfr-val{font-size:13px;color:var(--muted);text-align:right}
+
+/* ── MOSCOW ── */
+.moscow-wrap{display:flex;gap:52px;align-items:center;width:100%;flex:1}
+.m-legend{display:flex;flex-direction:column;gap:20px;flex:1}
+.m-leg-item{display:flex;align-items:center;gap:16px}
+.m-leg-dot{width:13px;height:13px;border-radius:50%;flex-shrink:0}
+.m-leg-label{font-size:16px;font-weight:700;flex:1}
+.m-leg-num{font-size:34px;font-weight:900}
+.m-leg-desc{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* ── ROADMAP ── */
+.roadmap{display:flex;gap:0;width:100%;flex:1;align-items:stretch}
+.phase{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;position:relative}
+.phase:not(:last-child){margin-right:34px}
+.phase:not(:last-child)::after{content:'→';position:absolute;right:-24px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--muted)}
+.ph-tag{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:5px 12px;border-radius:20px;width:fit-content}
+.ph-mvp{background:rgba(59,130,246,.2);color:var(--primary)}
+.ph-2{background:rgba(16,185,129,.2);color:var(--green)}
+.ph-3{background:rgba(245,158,11,.2);color:var(--accent)}
+.ph-title{font-size:19px;font-weight:800}
+.ph-items{list-style:none;display:flex;flex-direction:column;gap:9px;flex:1}
+.ph-items li{font-size:13px;color:var(--muted);display:flex;gap:9px;line-height:1.45}
+.ph-items li::before{content:'•';flex-shrink:0}
+.mvp-col .ph-items li::before{color:var(--primary)}
+.p2-col .ph-items li::before{color:var(--green)}
+.p3-col .ph-items li::before{color:var(--accent)}
+
+/* ── COVER ── */
+.cover-wrap{display:flex;flex-direction:column;justify-content:center;height:100%;background:radial-gradient(ellipse at 75% 50%,rgba(59,130,246,.1) 0%,transparent 65%)}
+.cover-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);border-radius:20px;padding:7px 18px;font-size:13px;font-weight:700;color:var(--primary);margin-bottom:26px;letter-spacing:.5px}
+.cover-h1{font-size:54px;font-weight:900;line-height:1.1;max-width:700px;margin-bottom:20px}
+.cover-h1 em{font-style:normal;color:var(--accent)}
+.cover-desc{font-size:18px;color:var(--muted);max-width:540px;line-height:1.65;margin-bottom:50px}
+.cover-stats{display:flex;gap:52px}
+.cs-num{font-size:40px;font-weight:900;color:var(--accent)}
+.cs-lbl{font-size:12px;color:var(--muted);letter-spacing:.5px;margin-top:3px}
+
+/* ── POZYSKIWANIE ── */
+.tech-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;width:100%}
+.tech-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:10px}
+.tech-header{display:flex;align-items:center;gap:12px}
+.tech-icon{font-size:26px}
+.tech-title{font-size:16px;font-weight:800}
+.tech-meta{font-size:12px;color:var(--muted)}
+.tech-rows{display:flex;flex-direction:column;gap:7px}
+.tech-row{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.4}
+.tech-row .arrow{font-size:11px;color:var(--primary);font-weight:700;flex-shrink:0}
+.tech-stat{font-size:28px;font-weight:900;color:var(--accent)}
+.tech-stat-lbl{font-size:12px;color:var(--muted)}
+.stat-row{display:flex;gap:32px;margin-top:4px}
+
+/* ── NAV ── */
+#progress{position:fixed;top:0;left:0;height:4px;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .38s ease;z-index:200}
+#nav{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(30,41,59,.94);border:1px solid var(--border);border-radius:40px;padding:12px 22px;backdrop-filter:blur(14px);z-index:100}
+.nb{background:none;border:none;color:var(--text);cursor:pointer;font-size:20px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .2s}
+.nb:hover{background:rgba(255,255,255,.1)}
+.nb:disabled{color:var(--muted);cursor:default}
+.nb:disabled:hover{background:none}
+#ctr{font-size:13px;color:var(--muted);min-width:50px;text-align:center}
+.dot-nav{display:flex;gap:7px;align-items:center}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);cursor:pointer;transition:all .2s}
+.dot.on{background:var(--primary);width:20px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="deck">
+
+<!-- ════════════════ SLIDE 1 — COVER ════════════════ -->
+<section class="slide active">
+<div class="cover-wrap">
+  <div class="cover-badge">📚 Inżynieria wymagań · Projekt akademicki</div>
+  <h1 class="cover-h1">System zarządzania<br><em>wypożyczalnią sprzętu</em><br>studenckiego</h1>
+  <p class="cover-desc">Pełny proces inżynierii wymagań — od identyfikacji problemu przez specyfikację, modelowanie, aż po walidację, priorytetyzację i zarządzanie zmianą.</p>
+  <div class="cover-stats">
+    <div><div class="cs-num">22</div><div class="cs-lbl">wymagania FR (MVP)</div></div>
+    <div><div class="cs-num">16</div><div class="cs-lbl">wymagania NFR</div></div>
+    <div><div class="cs-num">8</div><div class="cs-lbl">interesariuszy</div></div>
+    <div><div class="cs-num">3</div><div class="cs-lbl">fazy wdrożenia</div></div>
+  </div>
+</div>
+</section>
+
+<!-- ════════════════ SLIDE 2 — PROBLEM ════════════════ -->
+<section class="slide">
+  <div class="tag">Stan obecny · AS-IS</div>
+  <h2 class="h1">Dlaczego potrzebny<br><em>nowy system?</em></h2>
+  <p class="sub">Ewidencja prowadzona ręcznie — zeszyt, arkusz kalkulacyjny. Cztery kategorie sprzętu: IT, multimedialny, sportowy, laboratoryjny.</p>
+  <ul class="list" style="flex:1">
+    <li class="item bad"><span class="ico">🔍</span><span class="txt"><strong>Brak informacji o dostępności</strong> — student nie wie, czy sprzęt jest wolny przed przyjściem do stanowiska</span></li>
+    <li class="item bad"><span class="ico">⏰</span><span class="txt"><strong>Brak kontroli terminów zwrotu</strong> — przetrzymany sprzęt blokuje innych użytkowników bez żadnej reakcji systemu</span></li>
+    <li class="item bad"><span class="ico">⚠️</span><span class="txt"><strong>Brak rejestru uszkodzeń</strong> — niemożliwe ustalenie odpowiedzialności za zniszczony sprzęt</span></li>
+    <li class="item bad"><span class="ico">📊</span><span class="txt"><strong>Brak danych statystycznych</strong> — kierownik nie ma podstaw do decyzji zakupowych i planowania</span></li>
+    <li class="item bad"><span class="ico">🚶</span><span class="txt"><strong>Kolejki przy stanowisku</strong> — obsługa ręczna w godzinach szczytu; 44% ankietowanych wskazuje to jako główny problem</span></li>
+  </ul>
+</section>
+
+<!-- ════════════════ SLIDE 3 — POZYSKIWANIE WYMAGAŃ ════════════════ -->
+<section class="slide">
+  <div class="tag">Pozyskiwanie wymagań · 4 techniki</div>
+  <h2 class="h1">Jak zbieraliśmy<br><em>wymagania?</em></h2>
+  <p class="sub">Triangulacja źródeł: jakościowe + ilościowe + zewnętrzne + wewnętrzne. Wymaganie potwierdzone w &gt;1 źródle traktowane jako istotne.</p>
+  <div class="tech-grid">
+
+    <div class="tech-card">
+      <div class="tech-header">
+        <div class="tech-icon">🎙️</div>
+        <div><div class="tech-title">Wywiad</div><div class="tech-meta">Częściowo ustrukturyzowany · Pracownik, Kierownik</div></div>
+      </div>
+      <div class="tech-rows">
+        <div class="tech-row"><span class="arrow">→</span> Brak przypomnień o zwrotach <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-14</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> Potrzeba podglądu dostępności w czasie rzeczywistym <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-03</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> Brak rejestru uszkodzeń per egzemplarz <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-16, FR-17</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> Kolejki w godzinach szczytu <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-07</strong></div>
+      </div>
+    </div>
+
+    <div class="tech-card">
+      <div class="tech-header">
+        <div class="tech-icon">📋</div>
+        <div><div class="tech-title">Ankieta elektroniczna</div><div class="tech-meta">52 odpowiedzi · Studenci</div></div>
+      </div>
+      <div class="stat-row">
+        <div><div class="tech-stat">89%</div><div class="tech-stat-lbl">chce rezerwacji online</div></div>
+        <div><div class="tech-stat">68%</div><div class="tech-stat-lbl">preferuje urządzenia mobilne</div></div>
+        <div><div class="tech-stat">41%</div><div class="tech-stat-lbl">priorytet: dostępność</div></div>
+      </div>
+      <div class="tech-rows" style="margin-top:4px">
+        <div class="tech-row"><span class="arrow">→</span> Wysoki priorytet: responsywność <strong style="color:var(--primary);font-size:11px;margin-left:4px">NFR-04</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> Dominacja urządzeń mobilnych uzasadnia PWA (faza 2)</div>
+      </div>
+    </div>
+
+    <div class="tech-card">
+      <div class="tech-header">
+        <div class="tech-icon">🔭</div>
+        <div><div class="tech-title">Analiza konkurencji</div><div class="tech-meta">Booqable, myTurn, USOS, wypożyczalnie pojazdów</div></div>
+      </div>
+      <div class="tech-rows">
+        <div class="tech-row"><span class="arrow">→</span> Booqable: kalendarz dostępności, katalog ze zdjęciami <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-04, FR-06</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> myTurn: identyfikacja kodem QR/kreskowym <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-19</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> USOS: logowanie kontem uczelnianym <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-01, NFR-07</strong></div>
+      </div>
+    </div>
+
+    <div class="tech-card">
+      <div class="tech-header">
+        <div class="tech-icon">📁</div>
+        <div><div class="tech-title">Analiza dokumentacji</div><div class="tech-meta">Regulamin, protokół zdawczo-odbiorczy, arkusz ewidencyjny</div></div>
+      </div>
+      <div class="tech-rows">
+        <div class="tech-row"><span class="arrow">→</span> <strong>BR-01:</strong> wypożycza tylko aktywny student</div>
+        <div class="tech-row"><span class="arrow">→</span> <strong>BR-02:</strong> domyślny max czas: 14 dni (konfigurowalny)</div>
+        <div class="tech-row"><span class="arrow">→</span> <strong>BR-03:</strong> zaległy zwrot blokuje nową rezerwację <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-08</strong></div>
+        <div class="tech-row"><span class="arrow">→</span> <strong>BR-04:</strong> max 3 aktywne wypożyczenia <strong style="color:var(--primary);font-size:11px;margin-left:4px">FR-09</strong></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 4 — ROZWIĄZANIE ════════════════ -->
+<section class="slide">
+  <div class="tag">Stan docelowy · TO-BE</div>
+  <h2 class="h1">Webowa aplikacja<br><em>zarządzania wypożyczalnią</em></h2>
+  <p class="sub">Cztery role: Student, Pracownik, Administrator, Kierownik. Integracja z SSO uczelni i serwerem poczty.</p>
+  <ul class="list" style="flex:1">
+    <li class="item good"><span class="ico">🗂️</span><span class="txt"><strong>Katalog online z aktualną dostępnością i rezerwacją</strong> — eliminacja wizyt bez potrzeby i kolejek przy stanowisku</span></li>
+    <li class="item good"><span class="ico">📋</span><span class="txt"><strong>Rejestracja wydań i zwrotów przez pracownika</strong> z kontrolą stanu sprzętu i rejestrem uszkodzeń per egzemplarz</span></li>
+    <li class="item good"><span class="ico">📧</span><span class="txt"><strong>Automatyczne powiadomienia e-mail</strong> na 24 h przed terminem zwrotu — eliminacja przetrzymywania sprzętu</span></li>
+    <li class="item good"><span class="ico">👤</span><span class="txt"><strong>Zarządzanie katalogiem i kontami</strong> z kontrolą dostępu opartą na rolach (RBAC)</span></li>
+    <li class="item good"><span class="ico">📈</span><span class="txt"><strong>Raporty i statystyki dla kierownictwa</strong> wspierające decyzje o zakupach i planowanie zasobów</span></li>
+  </ul>
+</section>
+
+<!-- ════════════════ SLIDE 5 — ZAKRES ════════════════ -->
+<section class="slide">
+  <div class="tag">Granice systemu</div>
+  <h2 class="h1">Co jest <em>w zakresie</em>,<br>a co poza nim?</h2>
+  <div class="divider"></div>
+  <div class="scope">
+    <div class="scope-col">
+      <div class="scope-head in">✔ W zakresie</div>
+      <div class="scope-row"><span>📦</span> Katalog i rezerwacje sprzętu</div>
+      <div class="scope-row"><span>🔄</span> Wypożyczenia i zwroty</div>
+      <div class="scope-row"><span>📧</span> Powiadomienia e-mail</div>
+      <div class="scope-row"><span>📊</span> Raporty i statystyki</div>
+      <div class="scope-row"><span>👥</span> Konta i role użytkowników</div>
+      <div class="scope-row" style="border-left:2px solid var(--green)">
+        <span>🔗</span> Integracja z USOS
+        <span style="font-size:11px;color:var(--green);margin-left:8px;font-weight:700">FAZA 2</span>
+      </div>
+    </div>
+    <div class="scope-col">
+      <div class="scope-head out">✗ Poza zakresem</div>
+      <div class="scope-row"><span>💳</span> Płatności i rozliczenia finansowe</div>
+      <div class="scope-row"><span>🔒</span> Fizyczne zamki / szafki</div>
+      <div class="scope-row"><span>📱</span> Natywna aplikacja mobilna</div>
+      <div class="scope-row"><span>🏫</span> Integracja z dziekanatem</div>
+      <div class="scope-row"><span>🔧</span> Serwis i naprawa sprzętu</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 6 — INTERESARIUSZE ════════════════ -->
+<section class="slide">
+  <div class="tag">Analiza interesariuszy · Macierz Mendelowa</div>
+  <h2 class="h1">Kto ma wpływ<br><em>na system?</em></h2>
+  <div class="divider"></div>
+  <div style="display:flex;gap:40px;flex:1;align-items:flex-start">
+
+    <!-- Mendelow matrix — top/left positioning (top = 1-power) -->
+    <div class="mendelow">
+      <div class="mq mq2">Trzymaj<br>zadowolonym</div>
+      <div class="mq mq1">Zarządzaj<br>blisko</div>
+      <div class="mq mq3">Monitoruj</div>
+      <div class="mq mq4">Informuj<br>na bieżąco</div>
+      <!-- dots: left=interest%, top=(1-power)*100% -->
+      <div class="m-dot" style="left:88%;top:10%;background:var(--primary)"></div>
+      <div class="m-lbl" style="left:88%;top:15%">Kierownik</div>
+      <div class="m-dot" style="left:72%;top:30%;background:var(--primary)"></div>
+      <div class="m-lbl" style="left:72%;top:35%">Pracownik</div>
+      <div class="m-dot" style="left:60%;top:42%;background:var(--primary)"></div>
+      <div class="m-lbl" style="left:60%;top:47%">Admin</div>
+      <div class="m-dot" style="left:30%;top:8%;background:var(--accent)"></div>
+      <div class="m-lbl" style="left:30%;top:13%">Władze</div>
+      <div class="m-dot" style="left:45%;top:28%;background:var(--accent)"></div>
+      <div class="m-lbl" style="left:45%;top:33%">Dział IT</div>
+      <div class="m-dot" style="left:15%;top:38%;background:var(--accent)"></div>
+      <div class="m-lbl" style="left:15%;top:43%">IOD</div>
+      <div class="m-dot" style="left:88%;top:72%;background:var(--green)"></div>
+      <div class="m-lbl" style="left:88%;top:77%">Student</div>
+      <div class="m-dot" style="left:20%;top:80%;background:var(--muted)"></div>
+      <div class="m-lbl" style="left:20%;top:85%">Dostawca</div>
+      <!-- axis labels -->
+      <div style="position:absolute;bottom:5px;left:36px;font-size:9px;color:var(--muted)">Niskie zainteresowanie</div>
+      <div style="position:absolute;bottom:5px;right:36px;font-size:9px;color:var(--muted)">Wysokie zainteresowanie</div>
+
+      <div style="position:absolute;bottom:36px;left:5px;font-size:9px;color:var(--muted);writing-mode:vertical-lr;transform:rotate(180deg)">Niska władza</div>
+      <div style="position:absolute;top:36px;left:5px;font-size:9px;color:var(--muted);writing-mode:vertical-lr;transform:rotate(180deg)">Wysoka władza</div>
+    </div>
+
+    <div class="s-list">
+      <div class="s-item"><div class="s-dot" style="background:var(--primary)"></div><div class="s-name">Kierownik wypożyczalni</div><div class="s-role">Decydent</div><div class="s-class cls-a">Zarządzaj blisko</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--primary)"></div><div class="s-name">Pracownik wypożyczalni</div><div class="s-role">Użytkownik końcowy</div><div class="s-class cls-a">Zarządzaj blisko</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--primary)"></div><div class="s-name">Administrator</div><div class="s-role">Utrzymanie systemu</div><div class="s-class cls-a">Zarządzaj blisko</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--accent)"></div><div class="s-name">Władze uczelni / Dziekanat</div><div class="s-role">Sponsor</div><div class="s-class cls-b">Trzymaj zadowolonym</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--accent)"></div><div class="s-name">Dział IT / Administrator USOS</div><div class="s-role">Infrastruktura, SSO, USOS API</div><div class="s-class cls-b">Trzymaj zadowolonym</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--accent)"></div><div class="s-name">Inspektor ochrony danych (IOD)</div><div class="s-role">Regulator RODO</div><div class="s-class cls-b">Trzymaj zadowolonym</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--green)"></div><div class="s-name">Student</div><div class="s-role">Użytkownik końcowy</div><div class="s-class cls-c">Informuj na bieżąco</div></div>
+      <div class="s-item"><div class="s-dot" style="background:var(--muted)"></div><div class="s-name">Dostawca sprzętu</div><div class="s-role">Zewnętrzny</div><div class="s-class cls-d">Monitoruj</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 7 — WYMAGANIA FUNKCJONALNE ════════════════ -->
+<section class="slide">
+  <div class="tag">Wymagania funkcjonalne · Must Have MVP</div>
+  <h2 class="h1"><em>12 kluczowych</em> wymagań<br>funkcjonalnych</h2>
+  <p class="sub">Must Have = fundament MVP. Bez nich system nie spełnia podstawowego celu.</p>
+  <div class="req-grid">
+    <div class="req"><div class="req-id">FR-01</div><div class="req-txt">Logowanie kontem uczelnianym (SSO)</div><div class="req-cat">Konto i logowanie</div></div>
+    <div class="req"><div class="req-id">FR-03</div><div class="req-txt">Katalog sprzętu z aktualną dostępnością</div><div class="req-cat">Katalog</div></div>
+    <div class="req"><div class="req-id">FR-04</div><div class="req-txt">Szczegóły sprzętu: zdjęcie, opis, kategoria, stan</div><div class="req-cat">Katalog</div></div>
+    <div class="req"><div class="req-id">FR-07</div><div class="req-txt">Rezerwacja sprzętu online na wybrany termin</div><div class="req-cat">Rezerwacje</div></div>
+    <div class="req"><div class="req-id">FR-08</div><div class="req-txt">Blokada rezerwacji przy zaległym zwrocie (BR-03)</div><div class="req-cat">Rezerwacje</div></div>
+    <div class="req"><div class="req-id">FR-09</div><div class="req-txt">Blokada przy przekroczeniu limitu 3 aktywnych (BR-04)</div><div class="req-cat">Rezerwacje</div></div>
+    <div class="req"><div class="req-id">FR-11</div><div class="req-txt">Pracownik akceptuje lub odrzuca rezerwację</div><div class="req-cat">Rezerwacje</div></div>
+    <div class="req"><div class="req-id">FR-12</div><div class="req-txt">Pracownik rejestruje wydanie sprzętu</div><div class="req-cat">Wypożyczenia</div></div>
+    <div class="req"><div class="req-id">FR-13</div><div class="req-txt">Pracownik rejestruje zwrot sprzętu</div><div class="req-cat">Wypożyczenia</div></div>
+    <div class="req"><div class="req-id">FR-14</div><div class="req-txt">Automatyczne przypomnienie e-mail 24 h przed zwrotem</div><div class="req-cat">Powiadomienia</div></div>
+    <div class="req"><div class="req-id">FR-20</div><div class="req-txt">Administrator zarządza katalogiem sprzętu</div><div class="req-cat">Administracja</div></div>
+    <div class="req"><div class="req-id">FR-21</div><div class="req-txt">Administrator zarządza kontami i rolami użytkowników</div><div class="req-cat">Administracja</div></div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 8 — NFR ════════════════ -->
+<section class="slide">
+  <div class="tag">Wymagania niefunkcjonalne · Kluczowe kryteria</div>
+  <h2 class="h1">Jakość <em>mierzalna</em>,<br>nie deklaratywna</h2>
+  <div class="divider"></div>
+  <div class="nfr-list" style="flex:1">
+    <div class="nfr"><div class="nfr-badge b-wydaj">Wydajność</div><div class="nfr-id">NFR-01</div><div class="nfr-name">Czas odpowiedzi katalogu</div><div class="nfr-val">≤ 2 s dla 95% żądań</div></div>
+    <div class="nfr"><div class="nfr-badge b-wydaj">Wydajność</div><div class="nfr-id">NFR-02</div><div class="nfr-name">Użytkownicy równoczesni</div><div class="nfr-val">min. 200 bez degradacji</div></div>
+    <div class="nfr"><div class="nfr-badge b-uzyt">Użyteczność</div><div class="nfr-id">NFR-04</div><div class="nfr-name">Responsywność interfejsu</div><div class="nfr-val">poprawny układ od 320 px</div></div>
+    <div class="nfr"><div class="nfr-badge b-uzyt">Użyteczność</div><div class="nfr-id">NFR-05</div><div class="nfr-name">Rezerwacja bez instrukcji</div><div class="nfr-val">≥ 90% testerów kończy zadanie</div></div>
+    <div class="nfr"><div class="nfr-badge b-uzyt">Użyteczność</div><div class="nfr-id">NFR-06</div><div class="nfr-name">Dostępność cyfrowa</div><div class="nfr-val">WCAG 2.1 poziom AA</div></div>
+    <div class="nfr"><div class="nfr-badge b-bezp">Bezpieczeństwo</div><div class="nfr-id">NFR-07</div><div class="nfr-name">Uwierzytelnianie SSO uczelni</div><div class="nfr-val">brak odrębnych haseł</div></div>
+    <div class="nfr"><div class="nfr-badge b-bezp">Bezpieczeństwo</div><div class="nfr-id">NFR-09</div><div class="nfr-name">Zgodność z RODO</div><div class="nfr-val">usuwalność danych, log dostępu</div></div>
+    <div class="nfr"><div class="nfr-badge b-niezaw">Niezawodność</div><div class="nfr-id">NFR-11</div><div class="nfr-name">Dostępność systemu</div><div class="nfr-val">≥ 99% w godzinach pracy</div></div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 9 — ARCHITEKTURA ════════════════ -->
+<section class="slide">
+  <div class="tag">Architektura systemu · Perspektywa kontekstowa</div>
+  <h2 class="h1">Jak to <em>działa?</em></h2>
+  <p class="sub">Architektura klient–serwer. Integracje: SSO/LDAP uczelni, serwer poczty SMTP. Faza 2: USOS API.</p>
+
+  <!-- Pure SVG — no marker-end, arrowheads as inline polygons -->
+  <svg viewBox="0 0 820 268" width="100%" style="flex:1;max-height:240px" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <style>
+        .box{rx:10;ry:10}
+        .lbl{font-family:Segoe UI,system-ui,sans-serif;fill:#f1f5f9;text-anchor:middle;dominant-baseline:middle}
+        .lbl-sm{font-size:11px;fill:#94a3b8;text-anchor:middle;dominant-baseline:middle}
+        .lbl-id{font-size:10px;fill:#3b82f6;text-anchor:middle;dominant-baseline:middle;font-weight:800}
+        .conn{stroke:#3b82f6;stroke-width:1.8;fill:none}
+        .conn-dash{stroke:#10b981;stroke-width:1.8;fill:none;stroke-dasharray:6,4}
+      </style>
+    </defs>
+
+    <!-- ── USERS BOX ── -->
+    <rect x="10" y="24" width="148" height="200" rx="10" fill="#1e293b" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+    <text x="84" y="48" class="lbl" font-size="13" font-weight="800">Klienci</text>
+    <line x1="24" y1="58" x2="144" y2="58" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+    <text x="84" y="84"  class="lbl" font-size="13">👨‍🎓 Student</text>
+    <text x="84" y="110" class="lbl" font-size="13">👷 Pracownik</text>
+    <text x="84" y="136" class="lbl" font-size="13">⚙️ Administrator</text>
+    <text x="84" y="162" class="lbl" font-size="13">📊 Kierownik</text>
+    <text x="84" y="208" class="lbl-sm">przeglądarka / PWA</text>
+
+    <!-- ── ARROW: users → app (horizontal at y=124) ── -->
+    <line x1="158" y1="124" x2="213" y2="124" class="conn"/>
+    <polygon points="210,119 218,124 210,129" fill="#3b82f6"/>
+    <text x="186" y="113" class="lbl-sm">HTTPS</text>
+
+    <!-- ── APP SERVER BOX ── -->
+    <rect x="218" y="44" width="168" height="160" rx="10" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="302" y="94"  class="lbl" font-size="15" font-weight="800">🖥️ Aplikacja</text>
+    <text x="302" y="116" class="lbl" font-size="13">serwerowa</text>
+    <text x="302" y="152" class="lbl-id" font-size="11">REST API · klient–serwer</text>
+
+    <!-- ── ARROWS: app → services (L-shaped, bend at x=422) ── -->
+    <!-- To DB (top, y=55) -->
+    <polyline points="386,80 422,80 422,55 452,55" class="conn"/>
+    <polygon points="449,50 457,55 449,60" fill="#3b82f6"/>
+    <!-- To SSO (mid, y=124) -->
+    <line x1="386" y1="124" x2="452" y2="124" class="conn"/>
+    <polygon points="449,119 457,124 449,129" fill="#3b82f6"/>
+    <!-- To Mail (bottom, y=193) -->
+    <polyline points="386,168 422,168 422,193 452,193" class="conn"/>
+    <polygon points="449,188 457,193 449,198" fill="#3b82f6"/>
+
+    <!-- ── DB BOX ── -->
+    <rect x="457" y="24" width="148" height="62" rx="10" fill="#1e293b" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+    <text x="531" y="51" class="lbl" font-size="14" font-weight="700">🗄️ Baza danych</text>
+    <text x="531" y="70" class="lbl-sm">PostgreSQL</text>
+
+    <!-- ── SSO BOX ── -->
+    <rect x="457" y="98" width="148" height="62" rx="10" fill="#1e293b" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+    <text x="531" y="125" class="lbl" font-size="14" font-weight="700">🔐 SSO / LDAP</text>
+    <text x="531" y="144" class="lbl-sm">uczelnia · auth</text>
+
+    <!-- ── MAIL BOX ── -->
+    <rect x="457" y="172" width="148" height="62" rx="10" fill="#1e293b" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+    <text x="531" y="199" class="lbl" font-size="14" font-weight="700">📬 Serwer poczty</text>
+    <text x="531" y="218" class="lbl-sm">SMTP · e-mail</text>
+
+    <!-- ── DASHED: app → USOS (faza 2) ── -->
+    <polyline points="386,144 422,144 422,260 655,260 655,172" class="conn-dash"/>
+    <polygon points="650,175 655,167 660,175" fill="#10b981"/>
+
+    <!-- ── USOS BOX (faza 2) ── -->
+    <rect x="620" y="100" width="188" height="66" rx="10" fill="#0c1f14" stroke="#10b981" stroke-width="1.6" stroke-dasharray="6,3"/>
+    <text x="714" y="125" class="lbl" font-size="14" font-weight="700" fill="#10b981">🔗 USOS API</text>
+    <text x="714" y="148" class="lbl-sm" fill="#10b981">faza 2 · ZM-02</text>
+
+    <!-- ── LABEL: faza 2 on dashed line ── -->
+    <text x="536" y="252" class="lbl-sm" fill="#10b981">faza 2</text>
+  </svg>
+</section>
+
+<!-- ════════════════ SLIDE 10 — MOSCOW ════════════════ -->
+<section class="slide">
+  <div class="tag">Priorytetyzacja · MoSCoW + Model Kano</div>
+  <h2 class="h1"><em>Co budujemy</em><br>w pierwszej kolejności?</h2>
+  <div class="divider"></div>
+  <div class="moscow-wrap">
+
+    <!-- Donut chart — rotation-based, no offset math issues -->
+    <svg viewBox="0 0 260 260" width="240" height="240" style="flex-shrink:0" xmlns="http://www.w3.org/2000/svg">
+      <!-- circumference = 2*π*90 ≈ 565.5 -->
+      <!-- track -->
+      <circle cx="130" cy="130" r="90" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="40"/>
+      <!-- Must have: 12/22 → arc=308.5, gap=257 → rotate -90° from top -->
+      <circle cx="130" cy="130" r="90" fill="none" stroke="#3b82f6" stroke-width="40"
+        stroke-dasharray="308 257" transform="rotate(-90 130 130)"/>
+      <!-- Should have: 9/22 → arc=231, gap=334 → rotate at -90+196.4=106.4° -->
+      <circle cx="130" cy="130" r="90" fill="none" stroke="#f59e0b" stroke-width="40"
+        stroke-dasharray="231 334" transform="rotate(106 130 130)"/>
+      <!-- Could have: 1/22 → arc=26, gap=539 → rotate at 106.4+147.3=253.7° -->
+      <circle cx="130" cy="130" r="90" fill="none" stroke="#10b981" stroke-width="40"
+        stroke-dasharray="26 539" transform="rotate(254 130 130)"/>
+      <!-- Center text -->
+      <text x="130" y="122" text-anchor="middle" dominant-baseline="middle"
+        fill="#f1f5f9" font-size="32" font-weight="900" font-family="Segoe UI,system-ui,sans-serif">22</text>
+      <text x="130" y="148" text-anchor="middle" dominant-baseline="middle"
+        fill="#94a3b8" font-size="12" font-family="Segoe UI,system-ui,sans-serif">wymagań FR</text>
+    </svg>
+
+    <div class="m-legend">
+      <div class="m-leg-item">
+        <div class="m-leg-dot" style="background:var(--primary)"></div>
+        <div style="flex:1">
+          <div class="m-leg-label">Must have</div>
+          <div class="m-leg-desc">Logowanie, katalog, rezerwacja, wydanie/zwrot, powiadomienia, administracja</div>
+        </div>
+        <div class="m-leg-num" style="color:var(--primary)">12</div>
+      </div>
+      <div class="m-leg-item">
+        <div class="m-leg-dot" style="background:var(--accent)"></div>
+        <div style="flex:1">
+          <div class="m-leg-label">Should have</div>
+          <div class="m-leg-desc">Profil, wyszukiwanie, kalendarz, anulowanie, historia, uszkodzenia, raporty</div>
+        </div>
+        <div class="m-leg-num" style="color:var(--accent)">9</div>
+      </div>
+      <div class="m-leg-item">
+        <div class="m-leg-dot" style="background:var(--green)"></div>
+        <div style="flex:1">
+          <div class="m-leg-label">Could have</div>
+          <div class="m-leg-desc">Kody QR/kreskowe — wymaga dodatkowego sprzętu (skanery, etykiety)</div>
+        </div>
+        <div class="m-leg-num" style="color:var(--green)">1</div>
+      </div>
+      <div class="m-leg-item">
+        <div class="m-leg-dot" style="background:var(--muted)"></div>
+        <div style="flex:1">
+          <div class="m-leg-label">Faza 2 (poza MVP)</div>
+          <div class="m-leg-desc">Integracja USOS (FR-25), powiadomienia push PWA (FR-26)</div>
+        </div>
+        <div class="m-leg-num" style="color:var(--muted)">2</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 11 — ROADMAP ════════════════ -->
+<section class="slide">
+  <div class="tag">Plan wdrożenia · Decyzje CAB</div>
+  <h2 class="h1">Roadmap <em>produktu</em></h2>
+  <p class="sub">Trzy zmiany rozpatrzone przez CAB (Change Advisory Board) z pełną analizą wpływu.</p>
+  <div class="roadmap">
+    <div class="phase mvp-col">
+      <div class="ph-tag ph-mvp">MVP — Faza 1</div>
+      <div class="ph-title">Podstawowy obieg</div>
+      <ul class="ph-items">
+        <li>Logowanie SSO uczelni (FR-01)</li>
+        <li>Katalog z dostępnością online (FR-03, FR-04)</li>
+        <li>Rezerwacje z regułami BR-01–BR-04</li>
+        <li>Wydanie i zwrot sprzętu (FR-12, FR-13)</li>
+        <li>Przypomnienia e-mail 24 h (FR-14)</li>
+        <li>Zarządzanie katalogiem i kontami (FR-20, FR-21)</li>
+        <li>Responsywny UI · WCAG 2.1 AA</li>
+      </ul>
+      <div style="font-size:13px;color:var(--primary);font-weight:700;margin-top:8px">12 wymagań Must Have</div>
+    </div>
+    <div class="phase p2-col">
+      <div class="ph-tag ph-2">Faza 2 — ZM-02, ZM-03</div>
+      <div class="ph-title">Integracja i mobilność</div>
+      <ul class="ph-items">
+        <li>Integracja z USOS API — auto weryfikacja statusu studenta (FR-25)</li>
+        <li>Obsługa niedostępności USOS — tryb awaryjny (NFR-15)</li>
+        <li>Powiadomienia push przez PWA (FR-26)</li>
+        <li>Aplikacja instalowalna jako PWA (NFR-16)</li>
+        <li>Umowa powierzenia danych RODO</li>
+      </ul>
+      <div style="font-size:13px;color:var(--green);font-weight:700;margin-top:8px">Decyzja CAB: przyjęte ✓</div>
+    </div>
+    <div class="phase p3-col">
+      <div class="ph-tag ph-3">Faza 3 — ZM-01</div>
+      <div class="ph-title">Rozliczenia finansowe</div>
+      <ul class="ph-items">
+        <li>Kaucja przy wypożyczeniu sprzętu (FR-23)</li>
+        <li>Naliczanie opłat za zwłokę (FR-24)</li>
+        <li>Integracja płatności — PCI DSS (NFR-14)</li>
+        <li>Nowy interesariusz: Kwestura</li>
+        <li>Warunek powrotu: pomiar strat (FR-22)</li>
+      </ul>
+      <div style="font-size:13px;color:var(--accent);font-weight:700;margin-top:8px">Decyzja CAB: odłożone do pomiaru strat</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ SLIDE 12 — DZIĘKUJEMY ════════════════ -->
+<section class="slide">
+  <div style="display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;text-align:center;background:radial-gradient(ellipse at 50% 50%,rgba(59,130,246,.1) 0%,transparent 65%)">
+    <div style="font-size:64px;margin-bottom:32px">🎓</div>
+    <h1 style="font-size:62px;font-weight:900;line-height:1.1;margin-bottom:20px">Dziękujemy<br><em style="font-style:normal;color:var(--accent)">za uwagę</em></h1>
+    <div style="width:60px;height:4px;background:var(--primary);border-radius:2px;margin:0 auto 32px"></div>
+    <p style="font-size:18px;color:var(--muted);max-width:520px;line-height:1.65">System zarządzania wypożyczalnią sprzętu studenckiego<br>Analiza wymagań · Specyfikacja · Modelowanie</p>
+  </div>
+</section>
+
+</div><!-- /deck -->
+
+<!-- ════════════════ NAVIGATION ════════════════ -->
+<div id="nav">
+  <button class="nb" id="prev" onclick="go(-1)" disabled>&#8592;</button>
+  <div class="dot-nav" id="dots"></div>
+  <span id="ctr">1 / 11</span>
+  <button class="nb" id="next" onclick="go(1)">&#8594;</button>
+</div>
+
+<script>
+const slides=document.querySelectorAll('.slide');
+const total=slides.length;
+let cur=0;
+const dotsEl=document.getElementById('dots');
+const dots=[];
+for(let i=0;i<total;i++){
+  const d=document.createElement('div');
+  d.className='dot'+(i===0?' on':'');
+  d.onclick=()=>jump(i);
+  dotsEl.appendChild(d);
+  dots.push(d);
+}
+function render(){
+  slides.forEach((s,i)=>{s.classList.remove('active','prev');if(i===cur)s.classList.add('active');else if(i<cur)s.classList.add('prev');});
+  dots.forEach((d,i)=>d.classList.toggle('on',i===cur));
+  document.getElementById('ctr').textContent=(cur+1)+' / '+total;
+  document.getElementById('prev').disabled=cur===0;
+  document.getElementById('next').disabled=cur===total-1;
+  document.getElementById('progress').style.width=((cur+1)/total*100)+'%';
+}
+function go(dir){if(cur+dir>=0&&cur+dir<total){cur+=dir;render();}}
+function jump(i){cur=i;render();}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowDown'||e.key===' ')go(1);
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp')go(-1);
+});
+render();
+</script>
+</body>
+</html>
